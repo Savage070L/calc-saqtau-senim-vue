@@ -14,7 +14,7 @@ prod_build:
   tags:
     - prod
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE != "schedule" && $CI_COMMIT_BRANCH == "main"'
   script:
     # Vite 5 требует Node >=18. На Node 16 сборка падает глубоко внутри vite
     # («crypto.getRandomValues is not a function»), поэтому проверяем заранее
@@ -43,7 +43,7 @@ prod_deploy:
   tags:
     - prod
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE != "schedule" && $CI_COMMIT_BRANCH == "main"'
   script:
     # Страховка: без неё незаданная APP_PATH превратит `rm -rf "$APP_PATH"/*`
     # в `rm -rf /*` на сервере.
