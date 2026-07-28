@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue';
 import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
-  base: '/calc-saqtau-senim-vue/',
+  base: '/',
   plugins: [vue()],
   resolve: {
     alias: {
@@ -27,7 +27,7 @@ export default defineConfig({
     //   name: 'SaqtauSenimCalc',
     //   fileName: 'saqtau-senim-calc',
     // },
-    outDir: 'docs',
+    outDir: 'dist',
     sourcemap: false,
   },
 });
