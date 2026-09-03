@@ -30,7 +30,9 @@ prod_build:
   artifacts:
     paths:
       - dist/
-    expire_in: 15 minutes
+    # ⚠️ 15 минут БЫЛО МАЛО: пять проектов делят один prod-раннер, и у
+    #    последнего в очереди артефакт истекал до его же деплоя.
+    expire_in: 1 day
 
 #
 # Деплой.
@@ -52,6 +54,22 @@ prod_deploy:
         echo "ERROR: APP_PATH is not set — GitLab > Settings > CI/CD > Variables"
         exit 1
       fi
+    # ⚠️⚠️ СНАЧАЛА КОПИРУЕМ, ПОТОМ ЗАМЕНЯЕМ. Раньше здесь было
+    #   `rm -rf "$APP_PATH"/*` И ТОЛЬКО ПОТОМ `cp`, и любой сбой копирования
+    #   оставлял сайт ПУСТЫМ — так и случилось 2026-09-03, когда истёк артефакт
+    #   сборки. Теперь новая версия собирается рядом, и старая заменяется
+    #   только когда новая полностью на месте.
+    - |
+      if [ ! -d dist ] || [ -z "$(ls -A dist 2>/dev/null)" ]; then
+        echo "ERROR: каталог dist пуст или отсутствует — выкладывать нечего."
+        echo "Скорее всего истёк артефакт сборки: перезапустите prod_build."
+        exit 1
+      fi
+    - rm -rf "$APP_PATH.new" "$APP_PATH.old"
+    - mkdir -p "$APP_PATH.new"
+    - cp -r dist/. "$APP_PATH.new"/
     - mkdir -p "$APP_PATH"
-    - rm -rf "$APP_PATH"/*
-    - cp -r dist/* "$APP_PATH"/
+    # подмена «встык»: старое уводим в .old, новое ставим на место
+    - mv "$APP_PATH" "$APP_PATH.old"
+    - mv "$APP_PATH.new" "$APP_PATH"
+    - rm -rf "$APP_PATH.old"

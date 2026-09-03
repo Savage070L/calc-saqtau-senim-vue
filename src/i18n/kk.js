@@ -93,7 +93,7 @@ export default {
     groupDisability: '',
     groupTraumaHosp: '',
     groupCi: '',
-    groupExtraInsured: 'ҚОСЫМША САҚТАНДЫРУШЫ',
+    groupExtraInsured: 'ҚОСЫМША САҚТАНДЫРЫЛҒАН ТҰЛҒА',
     accidentalDeath: 'ЖО салдарынан қайтыс болу',
     trafficDeath: 'ЖКО салдарынан қайтыс болу',
     premiumWaiver: 'ЖО салдарынан I / II топтағы мүгедектік тағайындалған жағдайда сақтандыру сыйақыларын төлеуден босату',

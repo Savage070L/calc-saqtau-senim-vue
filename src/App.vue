@@ -38,8 +38,23 @@ let raf = 0;
 
 function sendHeight() {
   if (window.parent === window) return; // не в iframe — сообщать некому
-  const h = document.documentElement.scrollHeight;
-  if (h === lastHeight) return;
+  // ⚠️⚠️ ЗДЕСЬ БЫЛ documentElement.scrollHeight — И ЭТО НЕ РАБОТАЛО.
+  // У КОРНЕВОГО элемента scrollHeight равен max(высота окна, высота содержимого),
+  // а высота окна внутри iframe — это ровно то число, которое родитель поставил
+  // по НАШЕМУ ЖЕ прошлому сообщению. Значит замер снизу зажат предыдущим ответом,
+  // и высота могла только РАСТИ: стоило содержимому стать короче (свернули
+  // таблицу, сузили/расширили окно, выключили индексацию), как новое значение
+  // совпадало со старым и сообщение не уходило — родитель навсегда оставался
+  // с завышенной высотой.
+  // ЭКСПЕРИМЕНТ: iframe жёстко 3000px, содержимое 2948 → scrollHeight вернул
+  // 3000, а getBoundingClientRect().height — 2948.
+  // ⚠️ Берём именно бокс html: у него height: auto, он растёт по содержимому
+  // и включает схлопывающиеся наружу отступы body (замер #app или body терял бы
+  // их и давал несколько пикселей внутренней прокрутки).
+  const h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+  // ⚠️ Мёртвая зона в 1px: дробные высоты после масштабирования иначе дают
+  //    бесконечную переписку с родителем.
+  if (Math.abs(h - lastHeight) <= 1) return;
   lastHeight = h;
   window.parent.postMessage({ type: 'resize', height: h }, '*');
 }
@@ -125,6 +140,10 @@ body {
 
 html {
   overflow-x: hidden;
+  /* ⚠️ Переехало из инлайнового <style> в index.html: на проде
+     действует CSP `default-src 'self'` без style-src 'unsafe-inline',
+     и тот блок отбрасывался с ошибкой в консоли на каждой загрузке. */
+  background: #ffffff;
 }
 
 /* ── Global range slider ─── */
@@ -215,7 +234,11 @@ input[type="range"]::-moz-range-thumb {
   flex-shrink: 0;
 }
 
-.app-main { min-height: calc(100vh - 64px); background: #FFFFFF; }
+/* ⚠️ min-height: calc(100vh - 64px) УБРАН: внутри iframe высота окна —
+   это высота, которую поставил родитель, и содержимое не могло стать
+   короче её. Вместе с заменой замера в sendHeight это и есть починка
+   «калькулятор не сжимается обратно». */
+.app-main { background: #FFFFFF; }
 
 /* ── Дисклеймер «расчёт предварительный» (на языке калькулятора) ── */
 .preliminary-note {
