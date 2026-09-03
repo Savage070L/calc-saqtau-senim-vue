@@ -40,6 +40,21 @@ function clampTermKey(n) {
 
 // ─── PolicyCalculator ─────────────────────────────────────────────────────────
 
+/**
+ * Дата, относительно которой считается возраст.
+ * null — «сегодня» (обычный режим сайта). Значение ставится ТОЛЬКО на время
+ * одного расчёта и снимается в finally, см. api.calculate().
+ */
+let _referenceDate = null;
+
+export function setReferenceDate(value) {
+  _referenceDate = value ? new Date(value) : null;
+}
+
+export function referenceDate() {
+  return _referenceDate ? new Date(_referenceDate) : new Date();
+}
+
 export class PolicyCalculator {
 
   constructor(engine, config = PRODUCT_CONFIG) {
@@ -53,7 +68,15 @@ export class PolicyCalculator {
 
   // ─── Утилиты ────────────────────────────────────────────────────────────────
 
-  static calculateAge(dob, ref = new Date()) {
+  /**
+   * ⚠️ ДАТА РАСЧЁТА БЕРЁТСЯ ИЗ referenceDate(), А НЕ ИЗ `new Date()` НАПРЯМУЮ.
+   * По умолчанию это одно и то же — сегодняшний день, и на сайте поведение
+   * не меняется. Но у расчёта появился ВТОРОЙ потребитель — заявление НСЖ
+   * через GraalJS, — и его тестам нужна ЗАФИКСИРОВАННАЯ дата: иначе возраст
+   * застрахованного, а с ним и все ожидаемые суммы, зависели бы от дня прогона.
+   * Ставится дата в api.calculate() на время одного расчёта и тут же снимается.
+   */
+  static calculateAge(dob, ref = referenceDate()) {
     const [y, m, d] = dob.split('-').map(Number);
     let age = ref.getFullYear() - y;
     if (ref.getMonth() + 1 < m || (ref.getMonth() + 1 === m && ref.getDate() < d)) {
