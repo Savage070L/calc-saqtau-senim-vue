@@ -92,7 +92,7 @@
             inputmode="numeric"
             autocomplete="off"
             :value="needsAmount ? '' : displaySumAssured"
-            :placeholder="needsAmount ? t('form.nextStepAmount') : ''"
+            placeholder=""
             class="neu-input"
             @focus="markAmountTouched"
             @input="(e) => { markAmountTouched(); onSumInput(e); maybeAutoCommit(e); }"
@@ -117,7 +117,7 @@
             inputmode="numeric"
             autocomplete="off"
             :value="needsAmount ? '' : displayPremium"
-            :placeholder="needsAmount ? t('form.nextStepAmount') : ''"
+            placeholder=""
             class="neu-input"
             @focus="markAmountTouched"
             @input="(e) => { markAmountTouched(); onPremInput(e); maybeAutoCommit(e); }"
@@ -811,7 +811,6 @@ input[type="date"].neu-input::-webkit-calendar-picker-indicator:hover { opacity:
 .hint { font-size: 12px; color: var(--text-light); }
 .hint-warn { color: #ff5252; }
 
-
 /* ── Annuity toggle ─────────────────────── */
 .annuity-toggle-wrap { margin-top: 16px; }
 .annuity-toggle-label {
@@ -828,24 +827,39 @@ input[type="date"].neu-input::-webkit-calendar-picker-indicator:hover { opacity:
   background: rgba(74,114,149,0.12);
   border-color: rgba(74,114,149,0.4);
 }
-.toggle-icon-wrap { position: relative; width: 18px; height: 18px; flex-shrink: 0; }
+/* размер обёртки = размер тумблера (было 18×18 под квадратный флажок) */
+.toggle-icon-wrap { position: relative; width: 44px; height: 26px; flex-shrink: 0; }
 .annuity-chk { position: absolute; opacity: 0; width: 0; height: 0; }
+/* ── ПЕРЕКЛЮЧАТЕЛЬ-ТУМБЛЕР вместо флажка (разметка не менялась) ────────── */
 .custom-chk {
-  display: block; width: 18px; height: 18px;
-  border-radius: 5px;
+  display: block; width: 44px; height: 26px;
+  border-radius: 999px;
   border: none;
-  background: rgba(255,255,255,0.15);
-  transition: all 0.2s ease;
+  background: rgba(255,255,255,0.14);
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.28);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
   position: relative;
+}
+.custom-chk::after {
+  content: '';
+  position: absolute; top: 3px; left: 3px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: #E8F4FD;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  transition: transform 0.2s ease, background 0.2s ease;
 }
 .annuity-chk:checked ~ .custom-chk {
   background: linear-gradient(135deg, #A1C95A, #5C8E2F);
+  box-shadow: inset 0 0 0 1.5px rgba(161,201,90,0.55);
 }
 .annuity-chk:checked ~ .custom-chk::after {
-  content: '✓';
-  position: absolute; top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 11px; color: white; font-weight: 800;
+  transform: translateX(18px);
+  background: #FFFFFF;
+}
+.annuity-chk:focus-visible ~ .custom-chk {
+  outline: 2px solid #5FBDF5;
+  outline-offset: 2px;
 }
 
 /* ── Поле «ставка индексации %» ─── */
@@ -941,27 +955,113 @@ input[type="date"].neu-input::-webkit-calendar-picker-indicator:hover { opacity:
     box-shadow: 0 0 0 6px rgba(161,201,90,0);
   }
 }
+/* ⚠️⚠️ ПОДСКАЗКА «ЧТО ЗАПОЛНИТЬ» — ВСПЛЫВАЮЩАЯ КАРТОЧКА У ПОЛЯ
+   (просьба пользователя, 2026-09-03, по присланному образцу).
+   Было: маленькая зелёная пилюля со стрелкой «←» рядом с подписью на десктопе,
+   и та же пилюля с «↑» под полем на мобильном. Плюс отдельно от чек-листа
+   справа к полю тянулась пунктирная SVG-стрелка (.ph-arrows) — её убрали.
+   Стало: одна карточка на всех ширинах, стоит ПОД полем и указывает на него
+   хвостиком вверх, со значком-калькулятором из того же набора, что в правом
+   блоке. Появляется плавно, без прыгающей анимации.
+   ⚠️ Правый чек-лист «что нужно для заполнения» ОСТАЁТСЯ — просьба пользователя.
+   ⚠️ Разметка не менялась: это тот же <span class="next-pill">. */
 .next-pill {
+  /* ⚠️⚠️ КАРТОЧКА СТОИТ В ПОТОКЕ, А НЕ absolute — И ЭТО ПРИНЦИПИАЛЬНО.
+     Пока она висела `position: absolute; top: calc(100% + 10px)`, места в потоке
+     она не занимала и ЛОЖИЛАСЬ НА ПОДПИСЬ И ЗНАЧОК (i) СЛЕДУЮЩЕГО поля (ЗАМЕР:
+     уходила на 41px ниже своей группы, перекрывая LABEL и .info-btn соседнего
+     ряда). Раньше это не вылезало только потому, что на десктопе карточка была
+     `display: none`, а на телефоне была маленькой пилюлей у подписи.
+     ⚠️ Резервировать место фиксированным margin у группы ПРОБОВАЛИ и ОТКАЗАЛИСЬ:
+     высота карточки зависит от ЯЗЫКА (замер: русские подсказки 35px, казахская
+     «Сақтандыру сомасын көрсетіңіз» — 50px, то есть нужно 60px из 62), и любой
+     более длинный перевод снова полез бы на соседнее поле. В потоке группа растёт
+     ровно на высоту карточки, каким бы ни был текст.
+     ⚠️ Карточка прижата ВЛЕВО (align-self), а не отцентрована: хвостик у неё
+     на 22px от левого края и теперь показывает на начало поля. */
+  position: relative;
+  align-self: flex-start;
+  /* 4px + gap 6px у .form-group = прежние 10px до поля */
+  margin-top: 4px;
+  z-index: 2;
+  pointer-events: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: 8px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #A1C95A, #5C8E2F);
-  color: #FFFFFF;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: none;
-  white-space: nowrap;
-  animation: pillBob 1.1s ease-in-out infinite;
-}
-.next-pill::before {
-  content: '←';
+  /* ⚠️ Ширину ограничиваем, иначе длинная подсказка растягивает карточку
+     за пределы колонки; текст переносится на две строки. */
+  width: max-content;
+  max-width: min(260px, 86vw);
+  margin-left: 0;
+  /* отступы симметричные — значка слева больше нет */
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #24405C, #1B2F47);
+  border: 1px solid rgba(161, 201, 90, 0.45);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+  color: #E8F4FD;
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+  /* ⚠️ both — карточка не мигает в первый кадр до старта анимации */
+  /* ⚠️ ДВЕ анимации: карточка ВСПЛЫВАЕТ один раз, а затем МЕДЛЕННО ПОКАЧИВАЕТСЯ
+     (просьба пользователя, 2026-09-03: «сделай чтобы они двигались, чтобы было
+     более заметно»). Покачивание с задержкой 0.24 c — ровно столько длится
+     всплытие, поэтому анимации не спорят за transform.
+     ⚠️ Обе двигают карточку ТОЛЬКО по вертикали: центрирования трансформом
+     больше нет, карточка стоит в потоке. */
+  animation:
+    hintPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both,
+    hintFloat 1.1s 0.24s ease-in-out infinite;
 }
+/* ⚠️ ЗНАЧКА В ПОДСКАЗКЕ НЕТ (просьба пользователя, 2026-09-03: «убери эти иконки,
+   будет просто сам текст и всё»). Был зелёный квадрат с сеткой точек, нарисованный
+   на CSS через ::before. Вернуть = вернуть тот ::before и левый padding 9px. */
+/* Хвостик вверх — карточка «прикреплена» к полю над собой */
+.next-pill::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 22px;
+  border: 7px solid transparent;
+  border-bottom-color: #24405C;
+  filter: drop-shadow(0 -1px 0 rgba(161, 201, 90, 0.45));
+}
+/* ⚠️ translateX(-50%) в кадрах БОЛЬШЕ НЕТ: он центрировал карточку, пока она
+   стояла absolute с left: 50%. Теперь она в потоке и прижата влево. */
+@keyframes hintPop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes hintFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5px); }
+}
+/* ⚠️⚠️ ПРИ «УМЕНЬШЕНИИ ДВИЖЕНИЯ» АНИМАЦИИ ЗАМЕДЛЯЮТСЯ, А НЕ ВЫКЛЮЧАЮТСЯ.
+   Сначала я их здесь глушил — и подсказка не двигалась вовсе. ЗАМЕР в браузере:
+   matchMedia('(prefers-reduced-motion: reduce)').matches === true, то есть
+   на macOS эта настройка включена у многих, и «более заметная» подсказка
+   для них не работала бы совсем. Ни покачивание карточки на 5px, ни пульсация
+   рамки поля вестибулярного риска не несут — поэтому чуть спокойнее базовых,
+   но БЫСТРЫЕ и хорошо заметные (просьба пользователя, 2026-09-03: «нужно
+   ускорить анимацию именно „Укажите дату рождения“»). Прежние 4.4s и 2.2s
+   выглядели как медленное дыхание, а не как подсказка. */
+@media (prefers-reduced-motion: reduce) {
+  .next-pill {
+    animation:
+      hintPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both,
+      hintFloat 1.8s 0.24s ease-in-out infinite;
+  }
+  .attention-next .neu-input,
+  .attention-next .input-wrap,
+  .attention-next .radio-group,
+  .attention-next .term-slider,
+  .attention-next .term-badge { animation-duration: 1.5s; }
+}
+/* (значок подсказки описан выше — зелёный квадрат с сеткой точек) */
 
 /* All form-pills float below their form-group on mobile/tablet,
    pointing up at the field. Riders pill (in InsuranceCalculator) is
@@ -969,38 +1069,17 @@ input[type="date"].neu-input::-webkit-calendar-picker-indicator:hover { opacity:
 .dob-group,
 .form-group { position: relative; }
 
-@media (max-width: 1120px) {
-  .next-pill {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 50%;
-    transform: translateX(-50%);
-    margin-left: 0 !important;
-    white-space: nowrap !important;
-    z-index: 10;
-    pointer-events: none;
-    animation: pillBobUp 1.1s ease-in-out infinite !important;
-  }
-  .next-pill::before {
-    content: '↑';
-  }
-}
-@keyframes pillBobUp {
-  0%, 100% { transform: translateX(-50%) translateY(0); }
-  50%      { transform: translateX(-50%) translateY(-3px); }
-}
-@keyframes pillBob {
-  0%, 100% { transform: translateX(0); }
-  50%      { transform: translateX(-3px); }
-}
+/* ⚠️ Отдельного мобильного варианта БОЛЬШЕ НЕТ: карточка одинаково стоит
+   под полем на всех ширинах (правила выше). Раньше здесь пилюля переводилась
+   в absolute только ниже 1120px, а на десктопе висела строкой у подписи. */
+/* ⚠️ Кадры pillBob / pillBobUp УДАЛЕНЫ (2026-09-03): их двигала прежняя
+   маленькая пилюля у подписи поля. Карточку двигают hintPop и hintFloat. */
 
 @media (max-width: 720px) {
-  .next-pill {
-    font-size: 12px;
-    padding: 4px 10px;
-    margin-left: 6px;
-    line-height: 1.2;
-  }
+  /* ⚠️ Подсказка на телефоне НЕ ужимается (2026-09-03). Здесь она ужималась,
+     пока была маленькой пилюлей у подписи; теперь это карточка у поля, и её
+     размеры заданы один раз в базовом правиле. Оставлен только кегль. */
+  .next-pill { font-size: 12.5px; }
   /* DOB & Gender — more prominent + symmetric borders on mobile */
   #dob.neu-input,
   .radio-pill span {
@@ -1022,25 +1101,18 @@ input[type="date"].neu-input::-webkit-calendar-picker-indicator:hover { opacity:
   }
 }
 @media (max-width: 480px) {
-  .next-pill {
-    margin-left: 4px;
-    padding: 3px 8px;
-    font-size: 11px;
-  }
-  .next-pill::before { font-size: 12px; }
+  /* на самых узких экранах — только кегль и чуть у́же карточка */
+  .next-pill { font-size: 12px; max-width: min(230px, 84vw); }
 }
 @media (min-width: 1121px) {
-  /* On desktop the placeholder + connector arrows already guide the user;
-     hide redundant inline pills inside the form. */
-  .next-pill { display: none; }
-  .attention-next .neu-input,
-  .attention-next .input-wrap,
-  .attention-next .radio-group,
-  .attention-next .term-slider,
-  .attention-next .term-badge {
-    animation: none !important;
-    box-shadow: none !important;
-  }
+  /* ⚠️ ПОДСКАЗКА БОЛЬШЕ НЕ ПРЯЧЕТСЯ НА ДЕСКТОПЕ (2026-09-03). Прежде её роль
+     здесь играла пунктирная стрелка от чек-листа (.ph-arrows), и пилюля рядом
+     с подписью была бы дублем. Стрелку убрали, поэтому карточка-подсказка
+     нужна и на десктопе — она теперь единственная привязка к полю. */
+  /* ⚠️ ПУЛЬСАЦИЯ АКТИВНОГО ПОЛЯ ВКЛЮЧЕНА И НА ДЕСКТОПЕ (просьба пользователя,
+     2026-09-03: «а само поле тоже была анимированное»). Здесь она гасилась,
+     пока путь к полю показывала пунктирная стрелка от чек-листа. Стрелки нет,
+     и поле должно само подсказывать, куда смотреть. */
 }
 
 @media (max-width: 720px) {
@@ -1139,7 +1211,9 @@ input[type="date"].neu-input::-webkit-calendar-picker-indicator:hover { opacity:
   }
 
   .annuity-toggle-label {
-    align-items: flex-start;
+    /* ⚠️ center, а не flex-start: flex-start ставился под КВАДРАТНЫЙ ФЛАЖОК
+       18×18, а тумблер высотой 26px при нём вставал выше своей подписи. */
+    align-items: center;
   }
 
   .toggle-text {

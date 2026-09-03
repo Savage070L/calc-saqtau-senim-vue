@@ -80,7 +80,8 @@ const totalPeriod = computed(() => {
   const last  = rows.value[rows.value.length - 1]?.dateEnd;
   if (!first || !last) return '';
   const f = (iso) => { const [y,m,d] = iso.split('-'); return `${d}.${m}.${y}`; };
-  return `${f(first)} – ${f(last)}`;
+  // тот же неразрывный пробел, что и в formatPeriod — тире не остаётся одно в строке
+  return `${f(first)}\u00A0– ${f(last)}`;
 });
 
 function fmt(v) {
@@ -96,7 +97,10 @@ function formatDate(iso) {
 }
 function formatPeriod(r) {
   if (!r.dateEnd) return formatDate(r.date);
-  return `${formatDate(r.date)} – ${formatDate(r.dateEnd)}`;
+  // ⚠️ НЕРАЗРЫВНЫЙ ПРОБЕЛ перед тире: на узком экране строка «03.09.2026 – 03.09.2027»
+  // рвалась по обоим пробелам, и тире оставалось одно посреди ячейки. Теперь перенос
+  // возможен только ПОСЛЕ тире: «03.09.2026 –» / «03.09.2027».
+  return `${formatDate(r.date)}\u00A0– ${formatDate(r.dateEnd)}`;
 }
 </script>
 
@@ -129,8 +133,8 @@ function formatPeriod(r) {
 .ix-toggle.expanded { padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.10); margin-bottom: 10px; }
 
 .ix-wrap {
-  /* На десктопе оставляем скролл как резерв, на мобильном — табл.layout=fixed
-     и word-break=break-word делают так, что таблица всегда помещается. */
+  /* Таблица всегда помещается в свой блок (table-layout: fixed ниже), поэтому
+     прокрутка не нужна; overflow оставлен ради скруглённых углов. */
   overflow-x: hidden;
   /* Скруглённые углы таблицы (обрезаются вместе с шапкой и строкой «Итого») */
   border-radius: 16px;
@@ -139,13 +143,35 @@ function formatPeriod(r) {
   width: 100%;
   border-collapse: collapse;
   font-size: 16px;
+  /* ⚠️⚠️ ГЛАВНОЕ. Без fixed ширину таблицы диктовало САМОЕ ШИРОКОЕ содержимое
+     (у ячеек стоял white-space: nowrap), и таблица вылезала за свой блок.
+     Прокрутки нет — у html и body стоит overflow-x: hidden, — поэтому лишние
+     колонки просто МОЛЧА ОБРЕЗАЛИСЬ. Виден этот дефект был не на телефоне,
+     а на НОУТБУКЕ: правая колонка страницы держит всего 560px при окне
+     1121-1299px (сетка minmax(520px,700px) minmax(560px,1fr) сначала кормит
+     левый трек до 700px и лишь остаток отдаёт правому), а компактные правила
+     ниже включались по ширине ОКНА и там не срабатывали.
+     С fixed таблица делит доступную ширину между колонками и не вылезает
+     никогда — ни при каком размере окна. */
+  table-layout: fixed;
 }
 .ix-table th, .ix-table td {
   padding: 10px 10px;
   border-bottom: 1px solid rgba(255,255,255,0.08);
   text-align: center;            /* всё по центру */
   vertical-align: middle;
-  white-space: nowrap;
+  /* ⚠️ Перенос РАЗРЕШЁН (был nowrap): в узкой колонке дата обязана переноситься,
+     иначе она выходит за ячейку. Ломать перенос ВНУТРИ слова здесь НЕЛЬЗЯ:
+     суммы («1 395 948 ₸») Intl отдаёт с НЕРАЗРЫВНЫМИ пробелами, то есть это одно
+     длинное «слово», и overflow-wrap: break-word разорвал бы его посреди цифр.
+     По той же причине не рвётся дата — перед тире стоит неразрывный пробел
+     (см. formatPeriod), так что перенос возможен только после тире. */
+  white-space: normal;
+}
+/* Внутри слова переносятся ТОЛЬКО заголовки: там длинные слова
+   («ПЕРИОДИЧНОЙ», «СТРАХОВОЙ»), а цифр нет и портить нечего. */
+.ix-table th {
+  overflow-wrap: break-word;
 }
 .ix-table th {
   font-weight: 700;
@@ -164,7 +190,11 @@ function formatPeriod(r) {
 .ix-table tbody tr:hover td { background: rgba(95,189,245,0.16); }
 
 .num { font-family: 'SF Mono', 'Menlo', monospace; }
-.col-num { color: #5FBDF5; font-weight: 700; width: 60px; }
+/* ⚠️ 96px, а не 60: с table-layout: fixed ширина стала ЖЁСТКОЙ, а раньше 60px
+   были лишь подсказкой и колонка вырастала до ~96px под слово «ИТОГО»
+   (18px, 800, uppercase — просит ~69px плюс padding 28px). При 60px слово
+   не помещается в ячейку строки «Итого». 96px повторяет прежнюю ширину. */
+.col-num { color: #5FBDF5; font-weight: 700; width: 96px; }
 .col-date { color: #B3D9FF; }
 .col-prem { color: #FFFFFF; font-weight: 600; font-size: 17px; }
 .col-sa   { color: #A1C95A; font-weight: 700; font-size: 17px; }
@@ -179,6 +209,8 @@ function formatPeriod(r) {
   color: #FFFFFF;
 }
 .col-total-label {
+  /* слово «ИТОГО» не переносится ни при какой ширине колонки */
+  white-space: nowrap;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -192,7 +224,15 @@ function formatPeriod(r) {
   font-family: 'SF Mono', 'Menlo', monospace;
 }
 
-@media (max-width: 720px) {
+/* ⚠️⚠️ КОМПАКТНЫЙ ВИД СЧИТАЕТСЯ ПО ШИРИНЕ САМОГО БЛОКА, А НЕ ОКНА.
+   Блок живёт в правой колонке страницы, а она у́же окна и на ноутбуке
+   получает всего ~500px содержимого — при пороге по окну (720px) компактные
+   правила там не включались, и таблица оставалась четырёхколоночной в тесноте.
+   Контейнерные запросы поддерживают все браузеры, где работает Vite-сборка
+   (Chrome 105+, Safari 16+, Firefox 110+). */
+.indexation-block { container-type: inline-size; container-name: ixblock; }
+
+@container ixblock (max-width: 560px) {
   /* На мобильных таблица должна помещаться без горизонтального скролла:
      − скрываем колонку «№» (она не несёт смысла, есть период)
      − форматирование дат «10.06.2026 – 10.06.2027» переносится на 2 строки

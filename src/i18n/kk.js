@@ -1,7 +1,7 @@
 export default {
   appTitle: 'Saqtau Senim — ӨЖС калькуляторы',
   dataHeader: 'ДЕРЕКТЕР',
-  ridersHeader: 'ҚОСЫМША ҚОРҒАНЫС ТҮРЛЕРІ',
+  ridersHeader: 'САҚТАНДЫРУ ҚОРҒАНЫСЫ',
   ridersSubtitle: 'Полисті өзіңізге ыңғайлап, максималды қорғанысты құрастырыңыз',
   nextStepRiders: 'Қорғаныстарды таңдаңыз',
   calculating: 'Есептелуде…',
@@ -58,7 +58,7 @@ export default {
     modeSaToPremium: 'Сақтандыру сомасы → Сыйақы',
 
 
-    enableAnnuity: 'Аннуитеттік төлемдерді қосу',
+    enableAnnuity: 'Аннуитеттік төлемдер',
     annuityFrequency: 'Төлем алу жиілігі',
     annuityFreq: {
       annual: 'Жылына бір рет',
@@ -70,7 +70,7 @@ export default {
     guaranteedPeriod: 'Кепілдік берілген кезең',
     noGuaranteedPeriod: 'Кепілдік кезеңсіз',
 
-    enableIndexation: 'Сақтандыру сомасының индексациясын қосу',
+    enableIndexation: 'Индексация',
     indexRate: 'Индексация мөлшерлемесі',
   },
 
@@ -84,6 +84,11 @@ export default {
   },
 
   riders: {
+    // ⚠️ Перевод НУЖНО СВЕРИТЬ с методологами — сделан по образцу соседних строк.
+    groupMain: 'НЕГІЗГІ ҚОРҒАНЫС ТҮРЛЕРІ',
+    groupExtra: 'ҚОСЫМША ҚОРҒАНЫС ТҮРЛЕРІ',
+    mainSurvival: 'Сақтандыру мерзімінің соңына дейін өмір сүру',
+    mainDeath: 'Сақтандыру мерзімі ішінде қайтыс болу',
     groupDeath: '',
     groupDisability: '',
     groupTraumaHosp: '',
@@ -140,6 +145,11 @@ export default {
     },
   },
 
+  // Вкладки таблиц результата
+  tabs: {
+    reserves: 'Сатып алу сомалары',
+    indexation: 'Индексация',
+  },
   table: {
     toggle: 'Сатып алу сомасының кестесі',
     toggleIndexed: 'Индексацияны ескергендегі сатып алу сомасының кестесі',

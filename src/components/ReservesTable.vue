@@ -113,7 +113,10 @@ function fmt(v) { return formatMoney(v) + '\u00A0₸'; }
   border-radius: 50%; background: rgba(74,114,149,0.12);
   font-size: 18px;
 }
-.reserves-title { flex: 0 0 auto; }
+/* ⚠️ Заголовок СЖИМАЕТСЯ и переносится ВНУТРИ СЕБЯ (было flex: 0 0 auto).
+   С нерастяжимым заголовком (i) и стрелка выдавливались на свои строки:
+   на 375px шапка занимала три строки, значок оставался один на первой. */
+.reserves-title { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
 .reserves-arrow {
   margin-left: auto;
   font-size: 12px;
@@ -231,14 +234,18 @@ function fmt(v) { return formatMoney(v) + '\u00A0₸'; }
   .reserves-block { padding: 14px; }
   .reserves-toggle {
     font-size: 16px;
-    flex-wrap: wrap;
-    row-gap: 6px;
+    /* ⚠️ БЕЗ flex-wrap: с переносом (i) и стрелка уезжали на отдельную строку,
+       а значок оставался один на первой. Переносится сам заголовок. */
+    flex-wrap: nowrap;
   }
   .reserves-toggle .reserves-title {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
-    word-break: break-word;
+    overflow-wrap: break-word;
   }
+  /* значок и стрелка не сжимаются, стрелка прижата вправо */
+  .reserves-toggle .icon { flex: 0 0 auto; }
+  .reserves-arrow { flex: 0 0 auto; }
   .reserves-toggle .icon { width: 26px; height: 26px; font-size: 15px; }
 
   /* Same proportional widths on mobile — no horizontal scroll */

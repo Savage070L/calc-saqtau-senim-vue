@@ -4,15 +4,32 @@
     <!-- Подзаголовок всего блока доп. покрытий -->
     <p v-if="t('ridersSubtitle')" class="riders-subtitle">{{ t('ridersSubtitle') }}</p>
 
+    <!-- ⚠️ ОСНОВНЫЕ ПОКРЫТИЯ (просьба пользователя, 2026-09-03). Они входят
+         в договор ВСЕГДА и не выбираются — поэтому это не переключатели,
+         а неактивные строки с включённым видом. Ни на расчёт, ни на состояние
+         они не влияют: в модели их нет вовсе, основное покрытие уже учтено
+         самим расчётом (grossPremium / sumAssured). -->
+    <div class="rider-group-label">{{ t('riders.groupMain') }}</div>
+    <div class="rider-check-row rider-main">
+      <span class="rider-chk-box rider-chk-static" aria-hidden="true"></span>
+      <span class="rider-ico ico-survival1" aria-hidden="true"></span>
+      <span class="rider-name">{{ t('riders.mainSurvival') }}</span>
+    </div>
+    <div class="rider-check-row rider-main">
+      <span class="rider-chk-box rider-chk-static" aria-hidden="true"></span>
+      <span class="rider-ico ico-rip1" aria-hidden="true"></span>
+      <span class="rider-name">{{ t('riders.mainDeath') }}</span>
+    </div>
+
     <!-- ── Группа 1: Смерть ─── -->
-    <div v-if="t('riders.groupDeath')" class="rider-group-label">{{ t('riders.groupDeath') }}</div>
-    <div v-else class="rider-group-divider" aria-hidden="true"></div>
+    <div class="rider-group-label">{{ t('riders.groupExtra') }}</div>
 
     <div class="rider-check-row">
       <label class="rider-chk-wrap">
         <input type="checkbox" v-model="local.accidental_death.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-accident1" aria-hidden="true"></span>
       <span class="rider-name">
         {{ t('riders.accidentalDeath') }}
         <InfoTooltip v-bind="tip('accidentalDeath')" />
@@ -24,6 +41,7 @@
         <input type="checkbox" v-model="local.traffic_death.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-accident1" aria-hidden="true"></span>
       <span class="rider-name">
         {{ t('riders.trafficDeath') }}
         <InfoTooltip v-bind="tip('trafficDeath')" />
@@ -39,6 +57,7 @@
         <input type="checkbox" v-model="local.premium_waiver.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-dividents" aria-hidden="true"></span>
       <span class="rider-name">
         {{ t('riders.premiumWaiver') }}
         <InfoTooltip v-bind="tip('premiumWaiver')" />
@@ -50,6 +69,7 @@
         <input type="checkbox" v-model="local.disability_any_lumpsum.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-disabled1" aria-hidden="true"></span>
       <span class="rider-name">
         {{ t('riders.disabilityAnyLumpsum') }}
         <InfoTooltip v-bind="tip('disabilityAnyLumpsum')" />
@@ -61,6 +81,7 @@
         <input type="checkbox" v-model="local.disability_accident_lumpsum.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-disabled1" aria-hidden="true"></span>
       <span class="rider-name">
         {{ t('riders.disabilityAccidentLumpsum') }}
         <InfoTooltip v-bind="tip('disabilityAccidentLumpsum')" />
@@ -76,6 +97,7 @@
         <input type="checkbox" v-model="local.trauma.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-trauma1" aria-hidden="true"></span>
       <div class="rider-row-content">
         <span class="rider-name">
           {{ t('riders.trauma') }}
@@ -93,6 +115,7 @@
         <input type="checkbox" v-model="local.temporary_disability.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-tempdisability1" aria-hidden="true"></span>
       <div class="rider-row-content">
         <span class="rider-name">
           {{ t('riders.temporaryDisability') }}
@@ -110,6 +133,7 @@
         <input type="checkbox" v-model="local.hospitalization.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-hospitalizaion1" aria-hidden="true"></span>
       <div class="rider-row-content">
         <span class="rider-name">
           {{ t('riders.hospitalization') }}
@@ -131,6 +155,7 @@
         <input type="checkbox" v-model="local.critical_illness.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-heartpulse1" aria-hidden="true"></span>
       <div class="rider-row-content">
         <span class="rider-name">
           {{ t('riders.criticalIllness') }}
@@ -152,6 +177,7 @@
         <input type="checkbox" v-model="local.trauma_extra.enabled" class="rider-chk" />
         <span class="rider-chk-box"></span>
       </label>
+      <span class="rider-ico ico-trauma2" aria-hidden="true"></span>
       <div class="rider-row-content">
         <span class="rider-name">
           {{ t('riders.traumaExtra') }}
@@ -253,7 +279,8 @@ watch(local, (val) => emit('update:modelValue', { ...val }), { deep: true });
 }
 
 .rider-check-row {
-  display: grid; grid-template-columns: 22px 1fr;
+  /* 44px — тумблер, 22px — значок покрытия (2026-09-03), остальное — подпись */
+  display: grid; grid-template-columns: 44px 22px 1fr;
   gap: 12px; align-items: center;
   padding: 8px 0;
   min-height: 52px;
@@ -266,22 +293,40 @@ watch(local, (val) => emit('update:modelValue', { ...val }), { deep: true });
 .rider-chk {
   position: absolute; opacity: 0; width: 0; height: 0;
 }
+/* ── ПЕРЕКЛЮЧАТЕЛЬ-ТУМБЛЕР вместо флажка ──────────────────────────────────
+   Разметка не менялась: тот же скрытый input + этот span. Span стал дорожкой,
+   а ::after — бегунком (раньше он рисовал галочку). */
 .rider-chk-box {
-  display: block; width: 20px; height: 20px;
-  border-radius: 5px;
+  display: block; width: 44px; height: 26px;
+  border-radius: 999px;
   border: none;
-  background: rgba(255,255,255,0.15);
-  transition: all 0.2s ease;
+  background: rgba(255,255,255,0.14);
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.28);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
   position: relative;
+}
+.rider-chk-box::after {
+  content: '';
+  position: absolute; top: 3px; left: 3px;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: #E8F4FD;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+  transition: transform 0.2s ease, background 0.2s ease;
 }
 .rider-chk:checked ~ .rider-chk-box {
   background: linear-gradient(135deg, #A1C95A, #5C8E2F);
+  box-shadow: inset 0 0 0 1.5px rgba(161,201,90,0.55);
 }
 .rider-chk:checked ~ .rider-chk-box::after {
-  content: '✓';
-  position: absolute; top: 50%; left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 12px; color: white; font-weight: 800;
+  /* 44 − 20 − 3·2 = 18 */
+  transform: translateX(18px);
+  background: #FFFFFF;
+}
+/* Клавиатурный фокус: сам input скрыт, рамку показывает дорожка */
+.rider-chk:focus-visible ~ .rider-chk-box {
+  outline: 2px solid #5FBDF5;
+  outline-offset: 2px;
 }
 
 .rider-name {
@@ -380,4 +425,47 @@ watch(local, (val) => emit('update:modelValue', { ...val }), { deep: true });
   .rider-row-content { flex-wrap: wrap; gap: 8px; }
   .rider-row-content select { width: 100%; }
 }
+
+/* ── ЗНАЧКИ ПОКРЫТИЙ (просьба пользователя, 2026-09-03) ─────────────────────
+   Набор взят ИЗ ЗАЯВЛЕНИЯ НСЖ (themes/Document/icons): те же покрытия и тот же
+   рисунок, поэтому калькулятор и заявление выглядят одинаково.
+   ⚠️ Это МАСКИ, а не картинки: цвет задаёт строка, поэтому включённое покрытие
+   подсвечивает и свой значок.
+   ⚠️ Двум парам достался общий рисунок — отдельного в наборе нет: «Смерть от НС»
+   и «Смерть в ДТП», а также инвалидность «по любой причине» и «в результате НС».
+   Различает их подпись. */
+.rider-ico {
+  width: 22px; height: 22px;
+  align-self: center;
+  background-color: var(--text-light, #7FB3D3);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-position: center;  mask-position: center;
+  -webkit-mask-size: contain;     mask-size: contain;
+  transition: background-color 0.2s ease;
+}
+.rider-check-row:has(.rider-chk:checked) .rider-ico { background-color: #A1C95A; }
+
+/* ── Основные покрытия: строка включена всегда и не нажимается ───────────── */
+.rider-main .rider-ico { background-color: #A1C95A; }
+.rider-main .rider-name { color: var(--text-main, #E8F4FD); }
+.rider-chk-static {
+  /* тот же тумблер, что у остальных строк, но зафиксирован во включённом виде */
+  background: linear-gradient(135deg, #A1C95A, #5C8E2F);
+  box-shadow: inset 0 0 0 1.5px rgba(161, 201, 90, 0.55);
+  opacity: 0.85;
+  cursor: default;
+}
+.rider-chk-static::after { transform: translateX(18px); background: #FFFFFF; }
+
+.ico-accident1 { -webkit-mask-image: url("../assets/coverage/accident1.svg"); mask-image: url("../assets/coverage/accident1.svg"); }
+.ico-disabled1 { -webkit-mask-image: url("../assets/coverage/disabled1.svg"); mask-image: url("../assets/coverage/disabled1.svg"); }
+.ico-dividents { -webkit-mask-image: url("../assets/coverage/dividents.svg"); mask-image: url("../assets/coverage/dividents.svg"); }
+.ico-heartpulse1 { -webkit-mask-image: url("../assets/coverage/heartpulse1.svg"); mask-image: url("../assets/coverage/heartpulse1.svg"); }
+.ico-hospitalizaion1 { -webkit-mask-image: url("../assets/coverage/hospitalizaion1.svg"); mask-image: url("../assets/coverage/hospitalizaion1.svg"); }
+.ico-rip1 { -webkit-mask-image: url("../assets/coverage/rip1.svg"); mask-image: url("../assets/coverage/rip1.svg"); }
+.ico-survival1 { -webkit-mask-image: url("../assets/coverage/survival1.svg"); mask-image: url("../assets/coverage/survival1.svg"); }
+.ico-tempdisability1 { -webkit-mask-image: url("../assets/coverage/tempdisability1.svg"); mask-image: url("../assets/coverage/tempdisability1.svg"); }
+.ico-trauma1 { -webkit-mask-image: url("../assets/coverage/trauma1.svg"); mask-image: url("../assets/coverage/trauma1.svg"); }
+.ico-trauma2 { -webkit-mask-image: url("../assets/coverage/trauma2.svg"); mask-image: url("../assets/coverage/trauma2.svg"); }
+
 </style>
