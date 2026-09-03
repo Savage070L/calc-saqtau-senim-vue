@@ -17,31 +17,62 @@ import { useI18n } from './i18n/index.js';
 
 const { t } = useI18n();
 
-// ── iframe height sync ───────────────────────────────────────────
-// When embedded in a parent site via <iframe>, post the current document
-// height so the parent can resize the iframe to avoid inner scrollbars and
-// empty space below the content.
+// ── Высота iframe ────────────────────────────────────────────────
+// Калькулятор встроен в сайт через <iframe>, и родительская страница ставит
+// ему высоту по нашему сообщению. Пока высота не совпадает с содержимым,
+// у iframe появляется СВОЯ полоса прокрутки (или пустое место снизу).
+//
+// ⚠️⚠️ ПЕРЕСЧИТЫВАТЬ НАДО И ПРИ СМЕНЕ ШИРИНЫ. Жалоба пользователя,
+// 2026-09-03: «почему есть скролл в калькуляторе Saqtau Senim?». ЗАМЕР на
+// проде: содержимое при ширине 1885px — 1689px, а родитель держал iframe
+// в 2690px — высоту, посчитанную для УЗКОЙ раскладки. Раньше здесь висел
+// один ResizeObserver на document.body: при смене ширины окна он срабатывает
+// не всегда (высота body могла не измениться в тот же кадр), и родитель
+// оставался со старым числом.
+//
+// ⚠️ Отдельно нужен пересчёт ПОСЛЕ ЗАГРУЗКИ ШРИФТОВ: первый замер делается
+// системным шрифтом, и после подмены высота уезжает на десятки пикселей.
 let resizeObserver = null;
 let lastHeight = 0;
+let raf = 0;
 
 function sendHeight() {
-  if (window.parent === window) return; // not inside an iframe — nothing to do
+  if (window.parent === window) return; // не в iframe — сообщать некому
   const h = document.documentElement.scrollHeight;
   if (h === lastHeight) return;
   lastHeight = h;
   window.parent.postMessage({ type: 'resize', height: h }, '*');
 }
 
+// ⚠️ Через requestAnimationFrame: события идут пачками (ширина, шрифты,
+//    раскрытие блока), а сообщение нужно одно — с ИТОГОВОЙ высотой кадра.
+function scheduleHeight() {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    sendHeight();
+  });
+}
+
 onMounted(() => {
   sendHeight();
-  resizeObserver = new ResizeObserver(sendHeight);
+  resizeObserver = new ResizeObserver(scheduleHeight);
+  // ⚠️ Наблюдаем ОБА: body ловит рост содержимого, documentElement — смену
+  //    ширины окна iframe, из-за которой раскладка пересобирается.
   resizeObserver.observe(document.body);
-  window.addEventListener('load', sendHeight);
+  resizeObserver.observe(document.documentElement);
+  window.addEventListener('resize', scheduleHeight);
+  window.addEventListener('load', scheduleHeight);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(scheduleHeight).catch(() => {});
+  }
 });
 
 onBeforeUnmount(() => {
   if (resizeObserver) resizeObserver.disconnect();
-  window.removeEventListener('load', sendHeight);
+  if (raf) cancelAnimationFrame(raf);
+  window.removeEventListener('resize', scheduleHeight);
+  window.removeEventListener('load', scheduleHeight);
 });
 </script>
 
