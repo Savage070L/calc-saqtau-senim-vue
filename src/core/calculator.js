@@ -459,11 +459,16 @@ export class PolicyCalculator {
 
     const Nxn_gp  = comm.Nx(x + n + gp);
     const Nxn_ann = comm.Nx(x + n + nAnn);
+    const Dxn_gp  = comm.Dx(x + n + gp);
     const Dxn_ann = comm.Dx(x + n + nAnn);
 
+    // ⚠️ Поправка Вулхауса берётся от НАЧАЛА пожизненной части — D(x+n+гп),
+    //    а не от D(x+n): так в Excel от 01.12.2026 (Расчет!I4, I5). Раньше
+    //    стояло (1 − D(x+n+n_анн)/D(x+n)) и при гп > 0 с выплатами чаще раза
+    //    в год выплата выходила иной. При гп = 0 обе формы совпадают.
     const lifePart = m * (
       (Nxn_gp - Nxn_ann) / Dxn
-      - ((m - 1.0) / (2.0 * m)) * (1.0 - Dxn_ann / Dxn)
+      - ((m - 1.0) / (2.0 * m)) * (Dxn_gp - Dxn_ann) / Dxn
     );
 
     const addExpense = (nAnn === 1 && m === 1) ? 0.0 : this.annuityExpense;

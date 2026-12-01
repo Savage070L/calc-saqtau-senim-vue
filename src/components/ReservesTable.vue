@@ -54,7 +54,11 @@ const indexed = computed(() =>
   (props.result?.enableIndexation ?? false) && (props.result?.indexationSchedule?.length ?? 0) > 0
 );
 
-// В выкупной таблице 1-й год всегда показываем как 0 ₸ (стандарт продукта).
+// 1-й год в выкупной таблице:
+//   • единовременный взнос — выкупная из расчёта (если она положительная);
+//   • периодические взносы — 0 ₸.
+// Так в Excel от 01.12.2026: Данные!B57 =IF(AND(Расчет!J19>0, I11="единовременно"), K19, 0)
+// и то же в «Информация1»!D65. Раньше 1-й год обнулялся при любой периодичности.
 //
 // С индексацией: эталон (макрос Final_Stable_Macro_HiddenSheet, новый блок
 // «Данные i» P/Q/R — выкупная по годовщинам) — выкупная на конец полисного
@@ -67,8 +71,9 @@ const tableRows = computed(() => {
       surrender: m === 0 ? 0 : row.surrender,
     }));
   }
+  const isSingle = props.result?.frequency === 'single';
   return (props.result?.reserves ?? []).map((r) =>
-    r.year === 1 ? { ...r, surrender: 0 } : r
+    r.year === 1 && !isSingle ? { ...r, surrender: 0 } : r
   );
 });
 

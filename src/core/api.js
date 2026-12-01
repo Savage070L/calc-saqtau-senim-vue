@@ -107,12 +107,17 @@ function validateInner(inputs) {
     annuityTerm,
     guaranteedPeriod,
   } = inputs;
-  const { minTerm, maxTerm, maxExitAge, minAge, minPremium } = PRODUCT_CONFIG;
+  const {
+    minTerm, maxTerm, maxExitAge, minAge, minPremium,
+    maxAnnuityTerm, maxAnnuityEndAge,
+  } = PRODUCT_CONFIG;
+
+  // Возраст нужен и проверке срока, и проверке аннуитета ниже.
+  const age = dob ? PolicyCalculator.calculateAge(dob) : null;
 
   if (!dob) {
     errors.push({ code: 'dobRequired' });
   } else {
-    const age = PolicyCalculator.calculateAge(dob);
     if (age < 0) {
       errors.push({ code: 'dobInvalid' });
     } else if (age < minAge) {
@@ -164,6 +169,26 @@ function validateInner(inputs) {
     }
     if ((annuityTerm || 0) > 0 && guaranteedPeriod > annuityTerm) {
       errors.push({ code: 'guaranteedPeriodMax' });
+    }
+    // ⚠️ Ограничения Excel от 01.12.2026 (см. product.js):
+    //   • срок выплат не больше 20 лет;
+    //   • возраст на конец выплат (возраст + срок + срок выплат) не больше 70 —
+    //     дальше Excel аннуитет не считает. Если возраст на конец срока
+    //     страхования уже 70, аннуитет недоступен вовсе — отдельный код.
+    if (maxAnnuityTerm && annuityTerm > maxAnnuityTerm) {
+      errors.push({ code: 'annuityTermMax', params: { max: maxAnnuityTerm } });
+    }
+    if (maxAnnuityEndAge && age !== null && age >= 0 && term > 0 && annuityTerm > 0) {
+      const exitAge = age + term;
+      const endAge = exitAge + annuityTerm;
+      if (exitAge >= maxAnnuityEndAge) {
+        errors.push({ code: 'annuityNotAvailable', params: { exitAge, max: maxAnnuityEndAge } });
+      } else if (endAge > maxAnnuityEndAge) {
+        errors.push({
+          code: 'annuityEndAgeExceeds',
+          params: { endAge, max: maxAnnuityEndAge, maxTerm: maxAnnuityEndAge - exitAge },
+        });
+      }
     }
   }
 

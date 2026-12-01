@@ -830,14 +830,18 @@ var SenimCore = function(exports) {
     // Ограничения по возрасту и сроку
     maxAge: 100,
     // максимальный возраст в таблице смертности
-    maxExitAge: 69,
-    // максимальный возраст на конец договора (возраст + срок ≤ 69)
+    // ⚠️ ПРЕДЕЛ ВКЛЮЧИТЕЛЬНЫЙ: возраст + срок ≤ 70 в целых годах (решение
+    //    пользователя, 01.12.2026). Так считает Excel: «Предельный возраст» = 70,
+    //    таблица коммутаций на нём обрывается, и N(x+n) есть ровно до 70.
+    //    Стояло 69 — и срок 63 года (7 + 63 = 70) был недостижим.
+    maxExitAge: 70,
+    // максимальный возраст на конец договора (возраст + срок ≤ 70)
     minAge: 7,
     // минимальный возраст застрахованного
     minTerm: 3,
     // минимальный срок договора (лет)
-    maxTerm: 20,
-    // максимальный срок договора (лет)
+    maxTerm: 63,
+    // максимальный срок договора (лет) — Excel 01.12.2026: проверка 3..63
     // ─── Актуарные параметры ──────────────────────────────────────────────────
     interestRate: 0.07,
     // основная ставка доходности
@@ -850,8 +854,18 @@ var SenimCore = function(exports) {
     // ─── Финансовые параметры ─────────────────────────────────────────────────
     surrenderPenalty: 0.01,
     // G8 — штраф при расторжении (1%)
-    annuityExpense: 0.01,
-    // нагрузка на аннуитетные выплаты (1%)
+    // ⚠️ Нагрузка на аннуитетные выплаты — 0: в Excel ячейка «Расх. от анн выпл»
+    //    (Параметры!G9) пустая и в февральском, и в декабрьском файле. 1 % был
+    //    унаследован от engine.js и занижал выплату (решение пользователя, 01.12.2026).
+    annuityExpense: 0,
+    // ─── Ограничения аннуитета (Excel 01.12.2026) ────────────────────────────
+    // • Срок выплат и гарантированный период — 1..20 лет (проверка C51:D52).
+    // • Возраст на конец выплат ≤ 70: «Предельный возраст» в Excel стал 70, и
+    //   N(x+n+срок выплат) за 70 там уже не считается (#ЗНАЧ!). Явная проверка
+    //   Excel «срок + срок выплат ≤ 70» этим условием покрывается (возраст ≥ 7).
+    maxAnnuityTerm: 20,
+    maxAnnuityEndAge: 70,
+    // возраст + срок + срок выплат ≤ 70
     // ─── Минимальные взносы по периодичности ─────────────────────────────────
     minPremium: {
       monthly: 1e4,
@@ -1566,8 +1580,9 @@ var SenimCore = function(exports) {
       const guaranteedPart = gp > 0 ? (1 - Math.pow(v_m, gp * m)) / (v_m * d_m) : 0;
       const Nxn_gp = comm.Nx(x + n + gp);
       const Nxn_ann = comm.Nx(x + n + nAnn);
+      const Dxn_gp = comm.Dx(x + n + gp);
       const Dxn_ann = comm.Dx(x + n + nAnn);
-      const lifePart = m * ((Nxn_gp - Nxn_ann) / Dxn - (m - 1) / (2 * m) * (1 - Dxn_ann / Dxn));
+      const lifePart = m * ((Nxn_gp - Nxn_ann) / Dxn - (m - 1) / (2 * m) * (Dxn_gp - Dxn_ann) / Dxn);
       const addExpense = nAnn === 1 && m === 1 ? 0 : this.annuityExpense;
       const aFactor = (guaranteedPart + lifePart) * (1 + addExpense);
       const annuityPayment = aFactor > 0 ? roundHalfUp(sumAssured / aFactor) : 0;
@@ -2133,11 +2148,19 @@ var SenimCore = function(exports) {
       annuityTerm,
       guaranteedPeriod
     } = inputs;
-    const { minTerm, maxTerm, maxExitAge, minAge, minPremium } = PRODUCT_CONFIG;
+    const {
+      minTerm,
+      maxTerm,
+      maxExitAge,
+      minAge,
+      minPremium,
+      maxAnnuityTerm,
+      maxAnnuityEndAge
+    } = PRODUCT_CONFIG;
+    const age = dob ? PolicyCalculator.calculateAge(dob) : null;
     if (!dob) {
       errors.push({ code: "dobRequired" });
     } else {
-      const age = PolicyCalculator.calculateAge(dob);
       if (age < 0) {
         errors.push({ code: "dobInvalid" });
       } else if (age < minAge) {
@@ -2180,6 +2203,21 @@ var SenimCore = function(exports) {
       }
       if ((annuityTerm || 0) > 0 && guaranteedPeriod > annuityTerm) {
         errors.push({ code: "guaranteedPeriodMax" });
+      }
+      if (maxAnnuityTerm && annuityTerm > maxAnnuityTerm) {
+        errors.push({ code: "annuityTermMax", params: { max: maxAnnuityTerm } });
+      }
+      if (maxAnnuityEndAge && age !== null && age >= 0 && term > 0 && annuityTerm > 0) {
+        const exitAge = age + term;
+        const endAge = exitAge + annuityTerm;
+        if (exitAge >= maxAnnuityEndAge) {
+          errors.push({ code: "annuityNotAvailable", params: { exitAge, max: maxAnnuityEndAge } });
+        } else if (endAge > maxAnnuityEndAge) {
+          errors.push({
+            code: "annuityEndAgeExceeds",
+            params: { endAge, max: maxAnnuityEndAge, maxTerm: maxAnnuityEndAge - exitAge }
+          });
+        }
       }
     }
     return errors;

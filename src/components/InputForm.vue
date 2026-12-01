@@ -221,10 +221,11 @@
           type="range"
           v-model.number="local.annuityTerm"
           min="1"
-          max="50"
+          :max="maxAnnuityAllowed"
           :style="annuityTermSliderStyle"
           class="term-slider"
         />
+        <span v-if="annuityLimitHint" class="hint">{{ annuityLimitHint }}</span>
       </div>
 
       <!-- Гарантированный период — слайдер -->
@@ -270,7 +271,7 @@ function maybeAutoCommit(e) {
   const digits = String(e?.target?.value || '').replace(/\D/g, '');
   if (digits.length >= 2) emit('amount-committed');
 }
-const { minTerm, maxTerm, maxExitAge } = PRODUCT_CONFIG;
+const { minTerm, maxTerm, maxExitAge, maxAnnuityTerm, maxAnnuityEndAge } = PRODUCT_CONFIG;
 
 const local = ref({ ...props.modelValue });
 
@@ -459,11 +460,15 @@ const currentAge     = computed(() => local.value.dob ? PolicyCalculator.calcula
 const exitAge        = computed(() => currentAge.value && local.value.term ? currentAge.value + local.value.term : null);
 const maxTermAllowed = computed(() => currentAge.value ? Math.min(maxTerm, maxExitAge - currentAge.value) : maxTerm);
 
-watch(maxTermAllowed, (max) => {
-  if (local.value.term > max) {
+// ⚠️ flush: 'post' — урезаем срок ПОСЛЕ синхронизации с родителем. С обычным
+//    (pre) порядком watch(props.modelValue) → Object.assign успевал вернуть
+//    старый срок: при смене даты рождения ползунок вставал на максимум, а в
+//    расчёт уходил прежний срок (60 лет + 25 = 85 и ошибка вместо 10 лет).
+watch([maxTermAllowed, () => local.value.term], ([max, val]) => {
+  if (val > max) {
     local.value.term = Math.max(minTerm, max);
   }
-});
+}, { flush: 'post' });
 
 const termSliderStyle = computed(() => {
   const min = minTerm, max = maxTermAllowed.value, val = local.value.term;
@@ -473,8 +478,33 @@ const termSliderStyle = computed(() => {
   };
 });
 
+// ── Срок аннуитетных выплат ─────────────────────────────────────────────
+// Не больше 20 лет и так, чтобы выплаты закончились не позже 70 лет
+// (возраст + срок + срок выплат ≤ 70, Excel 01.12.2026; та же проверка — в ядре).
+const annuityRoom = computed(() => {
+  if (currentAge.value === null || !local.value.term) return maxAnnuityTerm;
+  return maxAnnuityEndAge - currentAge.value - local.value.term;
+});
+const maxAnnuityAllowed = computed(() => Math.max(1, Math.min(maxAnnuityTerm, annuityRoom.value)));
+
+// ⚠️ flush: 'post' — по той же причине, что и у срока страхования выше:
+//    иначе синхронизация с родителем возвращает прежний срок выплат.
+watch([maxAnnuityAllowed, () => local.value.annuityTerm], ([max, val]) => {
+  if ((val || 0) > max) local.value.annuityTerm = max;
+}, { immediate: true, flush: 'post' });
+
+const annuityLimitHint = computed(() => {
+  if (annuityRoom.value < 1) {
+    return t('form.annuityUnavailable', { age: maxAnnuityEndAge });
+  }
+  if (annuityRoom.value < maxAnnuityTerm) {
+    return t('form.annuityTermLimit', { max: pluralYears(annuityRoom.value), age: maxAnnuityEndAge });
+  }
+  return '';
+});
+
 const annuityTermSliderStyle = computed(() => {
-  const min = 1, max = 50, val = local.value.annuityTerm || 1;
+  const min = 1, max = maxAnnuityAllowed.value, val = local.value.annuityTerm || 1;
   const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
   return {
     background: `linear-gradient(to right, #5C8E2F 0%, #A1C95A ${pct}%, rgba(255,255,255,0.22) ${pct}%, rgba(255,255,255,0.14) 100%)`,
