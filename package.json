@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "build:core": "vite build --config vite.core.config.js",
+    "build:pages": "vite build --base /calc-saqtau-senim-vue/ --outDir docs --emptyOutDir",
     "check:core": "node tools/check-core-purity.mjs"
   },
   "dependencies": {
